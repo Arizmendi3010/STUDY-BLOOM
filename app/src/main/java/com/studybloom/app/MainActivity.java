@@ -30,8 +30,19 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         prefs=getSharedPreferences("studybloom",MODE_PRIVATE);
         try { tasks=new JSONArray(prefs.getString("tasks","[]")); } catch(Exception e) { tasks=new JSONArray(); }
-        selectedDate=today();
-        show("Inicio");
+       selectedDate=today();
+
+if (Build.VERSION.SDK_INT >= 33 &&
+    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+
+    requestPermissions(
+        new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+        1001
+    );
+}
+
+show("Inicio");
     }
     String today(){ return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date()); }
     void save(){ prefs.edit().putString("tasks",tasks.toString()).apply(); }
