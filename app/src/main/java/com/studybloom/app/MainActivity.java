@@ -323,7 +323,7 @@ void addTask() {
     void runTimer(){
         running=true;
         timer=new CountDownTimer(remaining,1000){public void onTick(long ms){remaining=ms;if(timerText!=null)timerText.setText(format(ms));}
-            public void onFinish(){running=false;breakMode=!breakMode;remaining=(breakMode?5:25)*60*1000L;if(timerText!=null)timerText.setText(format(remaining));new AlertDialog.Builder(MainActivity.this).setTitle("¡Buen trabajo! 🌼").setMessage(breakMode?"Terminaste un bloque de enfoque. ¡Toma un descanso!":"Descanso terminado. ¡Lista para otro bloque!").setPositiveButton("Continuar",v->show("Estudiar")).show();}}.start();
+            public void onFinish(){running=false;breakMode=!breakMode;remaining=(breakMode?5:25)*60*1000L;if(timerText!=null)timerText.setText(format(remaining));new AlertDialog.Builder(MainActivity.this).setTitle("¡Buen trabajo! 🌼").setMessage(breakMode?"Terminaste un bloque de enfoque. ¡Toma un descanso!":"Descanso terminado. ¡Lista para otro bloque!").setPositiveButton("Continuar",(dialog, which)->show("Estudiar")).show();}}.start();
     }
     String format(long ms){return String.format(Locale.getDefault(),"%02d:%02d",(ms/60000),(ms/1000)%60);}
     void profilePage(){
