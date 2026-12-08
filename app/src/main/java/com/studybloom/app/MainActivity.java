@@ -6,7 +6,11 @@ import android.graphics.Typeface;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.view.*;
 import android.widget.*;
 import android.content.*;
@@ -15,7 +19,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    final int BG=Color.rgb(250,247,250); int GREEN=Color.rgb(65,157,177); final int DARK=Color.rgb(48,57,76);
+    int BG=Color.rgb(250,247,250); int GREEN=Color.rgb(65,157,177); final int DARK=Color.rgb(48,57,76);
     final int LGREEN=Color.rgb(218,243,239), LAV=Color.rgb(239,229,249), BLUE=Color.rgb(222,240,250), GOLD=Color.rgb(255,237,216);
     LinearLayout base, content, nav;
     JSONArray tasks = new JSONArray();
@@ -26,13 +30,15 @@ public class MainActivity extends Activity {
     boolean running=false;
     boolean breakMode=false;
     String selectedDate;
+    String currentPage="Inicio";
+    static final int PICK_PROFILE=4101, PICK_WALLPAPER=4102;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         prefs=getSharedPreferences("studybloom",MODE_PRIVATE);
-        GREEN=prefs.getInt("accent",GREEN);
+        GREEN=prefs.getInt("accent",GREEN); BG=prefs.getInt("page_bg",BG);
         try { tasks=new JSONArray(prefs.getString("tasks","[]")); } catch(Exception e) { tasks=new JSONArray(); }
        selectedDate=today();
 
@@ -69,10 +75,14 @@ show("Inicio");
         b.setTextSize(14); b.setBackground(bg(color,16)); return b;
     }
     void show(String page){
+        currentPage=page;
         base=column(); base.setBackgroundColor(BG);
+        applyWallpaper(base);
         setContentView(base);
         LinearLayout header=column(); pad(header,20);
-        TextView brand=text("StudyBloom  ✿",25,DARK,true); header.addView(brand);
+        LinearLayout brandRow=row();
+        TextView brand=text("StudyBloom  ✿",25,DARK,true); brandRow.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        ImageView miniAvatar=avatar(44); brandRow.addView(miniAvatar); miniAvatar.setOnClickListener(v->show("Perfil")); header.addView(brandRow);
         TextView sub=text("Organiza tus días, alcanza tus metas",13,Color.GRAY,false); header.addView(sub);
         base.addView(header);
         ScrollView sc=new ScrollView(this); content=column(); pad(content,16); sc.addView(content);
@@ -95,7 +105,7 @@ show("Inicio");
     }
     int completed(){ int n=0; for(int i=0;i<tasks.length();i++) if(tasks.optJSONObject(i)!=null && tasks.optJSONObject(i).optBoolean("done"))n++; return n; }
     void home(){
-        card(content,"¡Hola, Grecia! 🌺","Tu rincón de estudio, ideas y pequeños grandes logros.",LAV);
+        card(content,"¡Hola, "+prefs.getString("display_name","Grecia")+"! 🌺","Tu rincón de estudio, ideas y pequeños grandes logros.",LAV);
         int total=tasks.length(), done=completed(), pending=total-done;
         LinearLayout stats=row();
         statTile(stats,""+done,"Completadas",LGREEN); statTile(stats,""+pending,"Pendientes",BLUE);
@@ -326,17 +336,82 @@ void addTask() {
             public void onFinish(){running=false;breakMode=!breakMode;remaining=(breakMode?5:25)*60*1000L;if(timerText!=null)timerText.setText(format(remaining));new AlertDialog.Builder(MainActivity.this).setTitle("¡Buen trabajo! 🌼").setMessage(breakMode?"Terminaste un bloque de enfoque. ¡Toma un descanso!":"Descanso terminado. ¡Lista para otro bloque!").setPositiveButton("Continuar",(dialog, which)->show("Estudiar")).show();}}.start();
     }
     String format(long ms){return String.format(Locale.getDefault(),"%02d:%02d",(ms/60000),(ms/1000)%60);}
+    ImageView avatar(int size){
+        ImageView image=new ImageView(this);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(size),dp(size));
+        image.setLayoutParams(lp); image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable circle=new GradientDrawable(); circle.setShape(GradientDrawable.OVAL); circle.setColor(LAV);
+        image.setBackground(circle); image.setClipToOutline(true);
+        String saved=prefs.getString("profile_photo","");
+        if(!saved.isEmpty()){
+            try{ Bitmap bmp=readBitmap(Uri.parse(saved),512); if(bmp!=null) image.setImageBitmap(bmp); else image.setImageResource(android.R.drawable.ic_menu_camera); }
+            catch(Exception e){image.setImageResource(android.R.drawable.ic_menu_camera);}
+        }else{image.setImageResource(android.R.drawable.ic_menu_camera); image.setPadding(dp(10),dp(10),dp(10),dp(10));}
+        return image;
+    }
+    Bitmap readBitmap(Uri uri,int maxSize){
+        try{
+            BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;
+            java.io.InputStream first=getContentResolver().openInputStream(uri); BitmapFactory.decodeStream(first,null,bounds); if(first!=null)first.close();
+            int sample=1; while(bounds.outWidth/sample>maxSize*2 || bounds.outHeight/sample>maxSize*2) sample*=2;
+            BitmapFactory.Options opts=new BitmapFactory.Options(); opts.inSampleSize=sample;
+            java.io.InputStream second=getContentResolver().openInputStream(uri); Bitmap bmp=BitmapFactory.decodeStream(second,null,opts); if(second!=null)second.close(); return bmp;
+        }catch(Exception e){return null;}
+    }
+    void chooseImage(int request){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.setType("image/*"); intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent,request);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(resultCode!=RESULT_OK || data==null || data.getData()==null)return;
+        Uri uri=data.getData();
+        try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+        if(requestCode==PICK_PROFILE) prefs.edit().putString("profile_photo",uri.toString()).apply();
+        if(requestCode==PICK_WALLPAPER) prefs.edit().putString("wallpaper",uri.toString()).apply();
+        show(currentPage);
+        Toast.makeText(this,requestCode==PICK_PROFILE?"Foto de perfil actualizada 💙":"Fondo actualizado 🌺",Toast.LENGTH_SHORT).show();
+    }
+    void applyWallpaper(LinearLayout target){
+        String saved=prefs.getString("wallpaper","");
+        if(!saved.isEmpty()){
+            Bitmap bmp=readBitmap(Uri.parse(saved),1200);
+            if(bmp!=null){BitmapDrawable drawable=new BitmapDrawable(getResources(),bmp);drawable.setAlpha(65);target.setBackground(drawable);}
+        }
+    }
     void profilePage(){
-        content.addView(text("Mi perfil 🌸",23,DARK,true));gap(content,10);
-        card(content,"Grecia Mellado Juárez","StudyBloom · Tu espacio personal de estudio.",LAV);
+        content.addView(text("Mi perfil 🌺",23,DARK,true));gap(content,10);
+        LinearLayout profile=row(); profile.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView photo=avatar(88); profile.addView(photo); photo.setOnClickListener(v->chooseImage(PICK_PROFILE));
+        LinearLayout details=column(); details.setPadding(dp(14),0,0,0);
+        details.addView(text(prefs.getString("display_name","Grecia"),20,DARK,true));
+        details.addView(text("Toca tu foto para cambiarla",12,Color.GRAY,false));
+        profile.addView(details,new LinearLayout.LayoutParams(0,-2,1)); content.addView(profile);gap(content,12);
+        Button changePhoto=button("📷 Elegir foto de perfil",LAV);content.addView(changePhoto);changePhoto.setOnClickListener(v->chooseImage(PICK_PROFILE));
+        Button name=button("✎ Cambiar nombre",BLUE);content.addView(name);name.setOnClickListener(v->{
+            EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("display_name","Grecia"));input.setHint("Tu nombre");
+            new AlertDialog.Builder(this).setTitle("Nombre de perfil").setView(input).setPositiveButton("Guardar",(d,w)->{
+                String value=input.getText().toString().trim();if(!value.isEmpty())prefs.edit().putString("display_name",value).apply();show("Perfil");
+            }).setNegativeButton("Cancelar",null).show();
+        });
+        gap(content,12);
         card(content,"Tu avance","Tareas completadas: "+completed()+"\nTareas registradas: "+tasks.length()+"\nPorcentaje: "+(tasks.length()==0?0:completed()*100/tasks.length())+"%",LGREEN);
         content.addView(text("Personaliza tu espacio",19,DARK,true));gap(content,6);
-        Button theme=button("Cambiar estilo de colores",BLUE);content.addView(theme);
-        theme.setOnClickListener(v->{String[] options={"Turquesa tropical","Lila suave","Rosa pastel"};
+        Button theme=button("🎨 Elegir paleta de colores",BLUE);content.addView(theme);
+        theme.setOnClickListener(v->{
+            String[] options={"Turquesa tropical","Lila suave","Rosa pastel","Azul océano","Atardecer hawaiano"};
+            int[][] colors={{65,157,177,250,247,250},{151,121,190,249,246,253},{211,133,166,253,246,249},{74,133,190,242,248,253},{218,145,112,255,247,239}};
             new AlertDialog.Builder(this).setTitle("Elige tu estilo").setItems(options,(d,which)->{
-                int c=which==0?Color.rgb(65,157,177):(which==1?Color.rgb(151,121,190):Color.rgb(211,133,166));
-                prefs.edit().putInt("accent",c).apply();Toast.makeText(this,"Estilo guardado.",Toast.LENGTH_SHORT).show();show("Perfil");}).show();});
-        card(content,"Acerca de StudyBloom","Organiza tareas, calendario académico, horario de clases, progreso y sesiones Pomodoro.",BLUE);
+                int[] c=colors[which];prefs.edit().putInt("accent",Color.rgb(c[0],c[1],c[2])).putInt("page_bg",Color.rgb(c[3],c[4],c[5])).apply();
+                GREEN=Color.rgb(c[0],c[1],c[2]);BG=Color.rgb(c[3],c[4],c[5]);show("Perfil");
+            }).show();
+        });
+        Button wallpaper=button("🌴 Elegir fondo desde mi galería",LGREEN);content.addView(wallpaper);wallpaper.setOnClickListener(v->chooseImage(PICK_WALLPAPER));
+        Button clearWallpaper=button("Quitar imagen de fondo",GOLD);content.addView(clearWallpaper);clearWallpaper.setOnClickListener(v->{
+            prefs.edit().remove("wallpaper").apply();show("Perfil");Toast.makeText(this,"Fondo predeterminado restaurado",Toast.LENGTH_SHORT).show();
+        });
+        card(content,"Acerca de StudyBloom","Un espacio de estudio con estilo tropical, tareas, calendario, estadísticas y sesiones Pomodoro.",LAV);
     }
 
 }
