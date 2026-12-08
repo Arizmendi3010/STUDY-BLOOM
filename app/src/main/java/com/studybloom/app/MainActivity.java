@@ -120,7 +120,35 @@ show("Inicio");
             r.addView(info,new LinearLayout.LayoutParams(0,-2,1));
             Button del=button("✕",LAV); r.addView(del,new LinearLayout.LayoutParams(dp(48),dp(44)));
             c.addView(r); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(8); content.addView(c,lp);
-            cb.setOnCheckedChangeListener((v,checked)->{try{tasks.getJSONObject(idx).put("done",checked);save();show("Tareas");}catch(Exception e){}});
+            cb.setOnCheckedChangeListener((v,checked)->{
+    try {
+        JSONObject task = tasks.getJSONObject(idx);
+        task.put("done",checked);
+
+        int id = task.optInt("id",-1);
+
+        if(id != -1) {
+            if(checked) {
+                AlarmScheduler.cancel(this,id);
+            } else {
+                long reminderTime = task.optLong("reminderTime",0);
+
+                if(reminderTime > System.currentTimeMillis()) {
+                    AlarmScheduler.schedule(
+                        this,id,reminderTime,
+                        task.optString("title")
+                    );
+                }
+            }
+        }
+
+        save();
+        show("Tareas");
+
+    } catch(Exception e) {
+        e.printStackTrace();
+    }
+});
             del.setOnClickListener(v->{JSONArray a=new JSONArray();for(int j=0;j<tasks.length();j++)if(j!=idx)a.put(tasks.opt(j));tasks=a;save();show("Tareas");});
         }
     }
