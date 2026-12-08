@@ -149,7 +149,29 @@ show("Inicio");
         e.printStackTrace();
     }
 });
-            del.setOnClickListener(v->{JSONArray a=new JSONArray();for(int j=0;j<tasks.length();j++)if(j!=idx)a.put(tasks.opt(j));tasks=a;save();show("Tareas");});
+           del.setOnClickListener(v->{
+    JSONObject task = tasks.optJSONObject(idx);
+
+    if(task != null) {
+        int id = task.optInt("id",-1);
+
+        if(id != -1) {
+            AlarmScheduler.cancel(this,id);
+        }
+    }
+
+    JSONArray a = new JSONArray();
+
+    for(int j=0;j<tasks.length();j++) {
+        if(j != idx) {
+            a.put(tasks.opt(j));
+        }
+    }
+
+    tasks = a;
+    save();
+    show("Tareas");
+});
         }
     }
    
