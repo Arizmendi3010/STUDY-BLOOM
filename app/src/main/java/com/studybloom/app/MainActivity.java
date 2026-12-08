@@ -4,6 +4,8 @@ import android.app.*;
 import android.os.*;
 import android.graphics.Typeface;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
@@ -13,8 +15,8 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    final int BG=Color.rgb(248,246,239), GREEN=Color.rgb(101,155,121), DARK=Color.rgb(52,65,53);
-    final int LGREEN=Color.rgb(221,240,223), LAV=Color.rgb(238,229,246), BLUE=Color.rgb(225,237,245), GOLD=Color.rgb(247,232,193);
+    final int BG=Color.rgb(250,247,250); int GREEN=Color.rgb(65,157,177); final int DARK=Color.rgb(48,57,76);
+    final int LGREEN=Color.rgb(218,243,239), LAV=Color.rgb(239,229,249), BLUE=Color.rgb(222,240,250), GOLD=Color.rgb(255,237,216);
     LinearLayout base, content, nav;
     JSONArray tasks = new JSONArray();
     android.content.SharedPreferences prefs;
@@ -22,6 +24,7 @@ public class MainActivity extends Activity {
     TextView timerText;
     long remaining=25*60*1000L;
     boolean running=false;
+    boolean breakMode=false;
     String selectedDate;
 
     @Override public void onCreate(Bundle b) {
@@ -29,6 +32,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         prefs=getSharedPreferences("studybloom",MODE_PRIVATE);
+        GREEN=prefs.getInt("accent",GREEN);
         try { tasks=new JSONArray(prefs.getString("tasks","[]")); } catch(Exception e) { tasks=new JSONArray(); }
        selectedDate=today();
 
@@ -91,18 +95,44 @@ show("Inicio");
     }
     int completed(){ int n=0; for(int i=0;i<tasks.length();i++) if(tasks.optJSONObject(i)!=null && tasks.optJSONObject(i).optBoolean("done"))n++; return n; }
     void home(){
-        card(content,"¡Hola, Grecia Mellado Juárez! 🌷","Bienvenida a tu espacio de organización y estudio.",LGREEN);
-        int total=tasks.length(), done=completed();
-        card(content,"Tu día, a tu ritmo","Tienes "+(total-done)+" tarea(s) pendiente(s) y "+done+" completada(s).",LAV);
-        card(content,"🌱 Empieza por aquí","Agrega tus pendientes, organiza tus clases y usa el temporizador Pomodoro para estudiar con descansos.",BLUE);
+        card(content,"¡Hola, Grecia! 🌺","Tu rincón de estudio, ideas y pequeños grandes logros.",LAV);
+        int total=tasks.length(), done=completed(), pending=total-done;
+        LinearLayout stats=row();
+        statTile(stats,""+done,"Completadas",LGREEN); statTile(stats,""+pending,"Pendientes",BLUE);
+        statTile(stats,(total==0?"0":(done*100/total)+"%"),"Avance",GOLD);
+        content.addView(stats); gap(content,14);
+        content.addView(text("Tu progreso semanal",19,DARK,true)); gap(content,6);
+        content.addView(weeklyChart(),new LinearLayout.LayoutParams(-1,dp(155))); gap(content,12);
+        card(content,"Un paso a la vez ✨","Organiza tus pendientes, prepara tus clases y celebra cada tarea terminada.",BLUE);
         Button b=button("+ Agregar una tarea",GOLD); content.addView(b); b.setOnClickListener(v->addTask());
-        gap(content,12);
-        content.addView(text("Funciones principales",19,DARK,true)); gap(content,8);
-        card(content,"☷ Lista de tareas","Crea pendientes y márcalos cuando termines.",LGREEN);
-        card(content,"▦ Calendario académico","Consulta tus tareas por fecha.",LAV);
-        card(content,"▣ Horario de clases","Ten tus materias y horarios a la mano.",BLUE);
-        card(content,"✧ Seguimiento de progreso","Visualiza cuántas tareas has completado.",GOLD);
-        card(content,"◷ Temporizador Pomodoro","Estudia en bloques de 25 minutos.",LGREEN);
+        gap(content,8); content.addView(text("Tu espacio",19,DARK,true)); gap(content,6);
+        card(content,"☷ Tareas","Consulta tus pendientes y recordatorios.",LGREEN);
+        card(content,"▦ Calendario","Revisa tus actividades por fecha.",LAV);
+        card(content,"◷ Zona de estudio","Pomodoro con bloques de concentración y descanso.",BLUE);
+    }
+    void statTile(LinearLayout parent,String value,String label,int color){
+        LinearLayout tile=column(); tile.setGravity(Gravity.CENTER); tile.setPadding(dp(8),dp(12),dp(8),dp(12)); tile.setBackground(bg(color,18));
+        TextView number=text(value,22,DARK,true); number.setGravity(Gravity.CENTER); tile.addView(number);
+        TextView caption=text(label,11,DARK,false); caption.setGravity(Gravity.CENTER); tile.addView(caption);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1); lp.setMargins(dp(3),0,dp(3),0); parent.addView(tile,lp);
+    }
+    View weeklyChart(){
+        return new View(this){
+            Paint p=new Paint(3);
+            protected void onDraw(Canvas c){
+                super.onDraw(c); float w=getWidth(), h=getHeight(), bottom=h-dp(25), top=dp(12);
+                p.setColor(Color.rgb(226,220,235)); p.setStrokeWidth(dp(1)); c.drawLine(dp(8),bottom,w-dp(8),bottom,p);
+                Calendar cal=Calendar.getInstance(); cal.set(Calendar.DAY_OF_WEEK,cal.getFirstDayOfWeek());
+                int[] counts=new int[7]; String[] labels={"D","L","M","X","J","V","S"};
+                for(int i=0;i<7;i++){String day=new SimpleDateFormat("yyyy-MM-dd",Locale.getDefault()).format(cal.getTime());
+                    for(int j=0;j<tasks.length();j++){JSONObject o=tasks.optJSONObject(j);if(o!=null&&o.optBoolean("done")&&day.equals(o.optString("date")))counts[i]++;}
+                    cal.add(Calendar.DAY_OF_MONTH,1);}
+                int max=1;for(int n:counts)max=Math.max(max,n);float slot=(w-dp(24))/7f,bar=slot*.48f;
+                for(int i=0;i<7;i++){float x=dp(12)+i*slot+(slot-bar)/2,bh=(bottom-top)*counts[i]/max;
+                    p.setColor(i==6?Color.rgb(190,163,222):Color.rgb(92,180,190));c.drawRoundRect(x,bottom-bh,x+bar,bottom,dp(7),dp(7),p);
+                    p.setColor(Color.DKGRAY);p.setTextSize(dp(11));c.drawText(labels[i],x+bar/2-dp(3),h-dp(7),p);}
+            }
+        };
     }
     void taskPage(){
         content.addView(text("Mis tareas",23,DARK,true)); gap(content,8);
@@ -270,32 +300,43 @@ void addTask() {
         Button add=button("+ Agregar tarea para otra fecha",GOLD);content.addView(add);add.setOnClickListener(v->addTask());
     }
     void studyPage(){
-        content.addView(text("Zona de estudio",23,DARK,true)); gap(content,8);
-        card(content,"Técnica Pomodoro","Concéntrate durante 25 minutos y después toma un descanso de 5 minutos.",LAV);
+        content.addView(text("Zona de estudio ✨",23,DARK,true)); gap(content,8);
+        card(content,"Pomodoro","Un bloque para concentrarte y otro para recargar energía.",LAV);
+        Button mode=button(breakMode?"Modo descanso · 5 min":"Modo enfoque · 25 min",BLUE); content.addView(mode);
+        mode.setOnClickListener(v->{if(timer!=null)timer.cancel();running=false;breakMode=!breakMode;remaining=(breakMode?5:25)*60*1000L;show("Estudiar");});
         timerText=text(format(remaining),48,GREEN,true);timerText.setGravity(Gravity.CENTER);content.addView(timerText,new LinearLayout.LayoutParams(-1,dp(100)));
-        LinearLayout controls=row();
-        Button start=button(running?"En marcha":"Iniciar",LGREEN), pause=button("Pausar",BLUE), reset=button("Reiniciar",GOLD);
+        LinearLayout controls=row(); Button start=button(running?"En marcha":"Iniciar",LGREEN), pause=button("Pausar",BLUE), reset=button("Reiniciar",GOLD);
         controls.addView(start,new LinearLayout.LayoutParams(0,dp(52),1));controls.addView(pause,new LinearLayout.LayoutParams(0,dp(52),1));controls.addView(reset,new LinearLayout.LayoutParams(0,dp(52),1));
-        content.addView(controls); gap(content,14);
+        content.addView(controls);gap(content,14);
         start.setOnClickListener(v->{if(!running)runTimer();});
-        pause.setOnClickListener(v->{if(timer!=null)timer.cancel();running=false;});
-        reset.setOnClickListener(v->{if(timer!=null)timer.cancel();running=false;remaining=25*60*1000L;timerText.setText(format(remaining));});
-        card(content,"Tu progreso","Has completado "+completed()+" de "+tasks.length()+" tareas ("+(tasks.length()==0?0:(completed()*100/tasks.length()))+"%).",LGREEN);
-        content.addView(text("Horario de clases",19,DARK,true));gap(content,8);
-        String[][] schedule={{"Lunes","Matemáticas · 08:00 – 09:00"},{"Martes","Ciencias · 09:00 – 10:00"},{"Miércoles","Historia · 08:00 – 09:00"},{"Jueves","Inglés · 10:00 – 11:00"},{"Viernes","Proyecto · 09:00 – 11:00"}};
-        for(String[] s:schedule)card(content,s[0],s[1],BLUE);
-        TextView note=text("Puedes editar este horario en una siguiente versión.",11,Color.GRAY,false);content.addView(note);
+        pause.setOnClickListener(v->{if(timer!=null)timer.cancel();running=false;show("Estudiar");});
+        reset.setOnClickListener(v->{if(timer!=null)timer.cancel();running=false;remaining=(breakMode?5:25)*60*1000L;show("Estudiar");});
+        card(content,"Tu avance","Has completado "+completed()+" de "+tasks.length()+" tareas ("+(tasks.length()==0?0:(completed()*100/tasks.length()))+"%).",LGREEN);
+        content.addView(text("Horario de clases",19,DARK,true));gap(content,6);
+        String saved=prefs.getString("class_schedule","Lunes: Matemáticas · 08:00–09:00\nMartes: Ciencias · 09:00–10:00\nMiércoles: Historia · 08:00–09:00\nJueves: Inglés · 10:00–11:00\nViernes: Proyecto · 09:00–11:00");
+        for(String line:saved.split("\\n"))if(!line.trim().isEmpty())card(content,"📚 "+line,"Horario personal",BLUE);
+        Button edit=button("Editar mi horario",GOLD);content.addView(edit);
+        edit.setOnClickListener(v->{EditText input=new EditText(this);input.setMinLines(5);input.setGravity(Gravity.TOP);input.setText(saved);
+            new AlertDialog.Builder(this).setTitle("Mi horario de clases").setMessage("Escribe una clase por línea.").setView(input)
+            .setPositiveButton("Guardar",(d,w)->{prefs.edit().putString("class_schedule",input.getText().toString()).apply();show("Estudiar");}).setNegativeButton("Cancelar",null).show();});
     }
     void runTimer(){
         running=true;
         timer=new CountDownTimer(remaining,1000){public void onTick(long ms){remaining=ms;if(timerText!=null)timerText.setText(format(ms));}
-            public void onFinish(){running=false;remaining=5*60*1000L;if(timerText!=null)timerText.setText(format(remaining));new AlertDialog.Builder(MainActivity.this).setTitle("¡Buen trabajo! 🌼").setMessage("Terminaste un bloque de estudio. Toma un descanso de 5 minutos.").setPositiveButton("Continuar",null).show();}}.start();
+            public void onFinish(){running=false;breakMode=!breakMode;remaining=(breakMode?5:25)*60*1000L;if(timerText!=null)timerText.setText(format(remaining));new AlertDialog.Builder(MainActivity.this).setTitle("¡Buen trabajo! 🌼").setMessage(breakMode?"Terminaste un bloque de enfoque. ¡Toma un descanso!":"Descanso terminado. ¡Lista para otro bloque!").setPositiveButton("Continuar",v->show("Estudiar")).show();}}.start();
     }
     String format(long ms){return String.format(Locale.getDefault(),"%02d:%02d",(ms/60000),(ms/1000)%60);}
     void profilePage(){
-        content.addView(text("Mi perfil",23,DARK,true));gap(content,10);
-        card(content,"🌸 Grecia Mellado Juárez","StudyBloom · Tu espacio personal de estudio.",LAV);
-        card(content,"Tu avance","Tareas completadas: "+completed()+"\nTareas registradas: "+tasks.length(),LGREEN);
-        card(content,"Acerca de StudyBloom","App móvil para organizar tareas, calendario académico, horario de clases, progreso y sesiones Pomodoro.",BLUE);
+        content.addView(text("Mi perfil 🌸",23,DARK,true));gap(content,10);
+        card(content,"Grecia Mellado Juárez","StudyBloom · Tu espacio personal de estudio.",LAV);
+        card(content,"Tu avance","Tareas completadas: "+completed()+"\nTareas registradas: "+tasks.length()+"\nPorcentaje: "+(tasks.length()==0?0:completed()*100/tasks.length())+"%",LGREEN);
+        content.addView(text("Personaliza tu espacio",19,DARK,true));gap(content,6);
+        Button theme=button("Cambiar estilo de colores",BLUE);content.addView(theme);
+        theme.setOnClickListener(v->{String[] options={"Turquesa tropical","Lila suave","Rosa pastel"};
+            new AlertDialog.Builder(this).setTitle("Elige tu estilo").setItems(options,(d,which)->{
+                int c=which==0?Color.rgb(65,157,177):(which==1?Color.rgb(151,121,190):Color.rgb(211,133,166));
+                prefs.edit().putInt("accent",c).apply();Toast.makeText(this,"Estilo guardado.",Toast.LENGTH_SHORT).show();show("Perfil");}).show();});
+        card(content,"Acerca de StudyBloom","Organiza tareas, calendario académico, horario de clases, progreso y sesiones Pomodoro.",BLUE);
     }
+
 }
