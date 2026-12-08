@@ -124,16 +124,91 @@ show("Inicio");
             del.setOnClickListener(v->{JSONArray a=new JSONArray();for(int j=0;j<tasks.length();j++)if(j!=idx)a.put(tasks.opt(j));tasks=a;save();show("Tareas");});
         }
     }
-    void addTask(){
-        EditText input=new EditText(this); input.setHint("Ej. Estudiar matemáticas");
-        DatePickerDialog dateDialog=new DatePickerDialog(this,(view,y,m,d)->{
-            String date=String.format(Locale.getDefault(),"%04d-%02d-%02d",y,m+1,d);
-            String title=input.getText().toString().trim(); if(title.isEmpty()){Toast.makeText(this,"Escribe el nombre de la tarea",Toast.LENGTH_SHORT).show();return;}
-            JSONObject o=new JSONObject();try{o.put("title",title);o.put("date",date);o.put("done",false);tasks.put(o);save();show("Tareas");}catch(Exception e){}
-        },Calendar.getInstance().get(Calendar.YEAR),Calendar.getInstance().get(Calendar.MONTH),Calendar.getInstance().get(Calendar.DAY_OF_MONTH));
-        new AlertDialog.Builder(this).setTitle("Nueva tarea").setView(input)
-            .setPositiveButton("Elegir fecha",(d,w)->dateDialog.show()).setNegativeButton("Cancelar",null).show();
-    }
+   
+void addTask() {
+    EditText input = new EditText(this);
+    input.setHint("Ej. Estudiar matemáticas");
+
+    DatePickerDialog dateDialog = new DatePickerDialog(this,
+        (view, y, m, d) -> {
+
+            String date = String.format(
+                Locale.getDefault(),
+                "%04d-%02d-%02d",
+                y, m + 1, d
+            );
+
+            String title = input.getText().toString().trim();
+
+            if (title.isEmpty()) {
+                Toast.makeText(this,
+                    "Escribe el nombre de la tarea",
+                    Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Calendar reminder = Calendar.getInstance();
+            reminder.set(y, m, d);
+            reminder.add(Calendar.DAY_OF_MONTH, -1);
+
+            new TimePickerDialog(this,
+                (timeView, hour, minute) -> {
+
+                    reminder.set(Calendar.HOUR_OF_DAY, hour);
+                    reminder.set(Calendar.MINUTE, minute);
+                    reminder.set(Calendar.SECOND, 0);
+                    reminder.set(Calendar.MILLISECOND, 0);
+
+                    int id = (int)(System.currentTimeMillis()
+                        & 0x7fffffff);
+
+                    long reminderTime = reminder.getTimeInMillis();
+
+                    JSONObject o = new JSONObject();
+
+                    try {
+                        o.put("title", title);
+                        o.put("date", date);
+                        o.put("done", false);
+                        o.put("id", id);
+                        o.put("reminderTime", reminderTime);
+
+                        tasks.put(o);
+                        save();
+
+                        AlarmScheduler.schedule(
+                            this, id, reminderTime, title
+                        );
+
+                        show("Tareas");
+
+                        Toast.makeText(this,
+                            "Tarea y recordatorio guardados 🌸",
+                            Toast.LENGTH_LONG).show();
+
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+
+                },
+                9, 0, false
+            ).show();
+
+        },
+        Calendar.getInstance().get(Calendar.YEAR),
+        Calendar.getInstance().get(Calendar.MONTH),
+        Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
+    );
+
+    new AlertDialog.Builder(this)
+        .setTitle("Nueva tarea")
+        .setView(input)
+        .setPositiveButton("Elegir fecha",
+            (dialog, which) -> dateDialog.show())
+        .setNegativeButton("Cancelar", null)
+        .show();
+}
+
     void calendarPage(){
         content.addView(text("Calendario académico",23,DARK,true)); gap(content,8);
         Button choose=button("Elegir fecha: "+selectedDate,LAV); content.addView(choose);
