@@ -21,6 +21,9 @@
             </intent-filter>
 
         </activity>
-
+        <receiver
+            android:name=".TaskReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
     </application>
 </manifest>
